@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Voice UI</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="bg-layer"></div>
+<div class="bg-tint"></div>
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="sidebar-section grow">
+      <div class="history-header">
+        <div class="section-title">会话</div>
+        <div class="history-tools">
+          <button id="historyToggleBtn" class="history-tool" title="收起历史">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m18 15-6-6-6 6"/></svg>
+          </button>
+          <button id="newChatBtn" class="history-tool" title="新建对话">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="historyList" class="history-list"></div>
+    </div>
+
+    <div class="sidebar-bottom">
+      <button id="settingsBtn" class="menu-fab" title="菜单">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h4M10 7h11M3 12h4M10 12h11M3 17h4M10 17h11"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <main class="workspace">
+    <section class="content">
+      <div class="chat-pane">
+        <div id="messages" class="messages"></div>
+        <div class="composer">
+          <div class="composer-input-row" aria-live="polite">
+            <div id="statusText" class="status-indicator" role="status" aria-label="等待输入">
+              <span></span>
+              <span></span>
+              <span></span>
+            </div>
+            <textarea id="input" rows="1" placeholder="输入聊天内容，发送后自动生成语音"></textarea>
+          </div>
+          <div class="composer-bar">
+            <div class="composer-left">
+              <button id="planOnlyBtn" class="ghost" title="只生成文字回复">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+                只回文字
+              </button>
+            </div>
+            <div class="composer-actions">
+              <span>Ctrl/⌘+Enter 发送</span>
+              <button id="sendBtn" class="primary">
+                发送并合成
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toast" class="toast"></div>
+
+<template id="settingsTpl">
+  <div class="modal-card glass">
+    <header class="modal-header">
+      <h2>设置</h2>
+      <button class="icon-btn" data-close title="关闭">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </header>
+    <nav class="settings-tabs">
+      <button class="settings-tab active" data-tab="llm">LLM</button>
+      <button class="settings-tab" data-tab="tts">MimoTTS</button>
+      <button class="settings-tab" data-tab="voice">音色</button>
+      <button class="settings-tab" data-tab="server">服务</button>
+    </nav>
+    <div class="modal-body">
+      <div class="tab-panel active" data-panel="llm">
+        <section class="form-section">
+          <h3>聊天模型</h3>
+          <div class="field-row single">
+            <label class="field"><span>Base URL</span><input id="m_llm_base" type="text"></label>
+          </div>
+          <div class="field-row single">
+            <label class="field"><span>Endpoint</span><input id="m_llm_endpoint" type="text"></label>
+          </div>
+          <div class="field-row">
+            <label class="field"><span>API Key</span><input id="m_llm_key" type="password"></label>
+            <label class="field"><span>鉴权 Header</span>
+              <select id="m_llm_auth">
+                <option value="api-key">Authorization: Bearer（中转站）</option>
+                <option value="mimo-api-key">MiMo 官方 api-key</option>
+                <option value="x-api-key">x-api-key</option>
+                <option value="x-goog-api-key">x-goog-api-key</option>
+                <option value="authorization">Authorization: Bearer</option>
+              </select>
+            </label>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <span>Model</span>
+              <div class="inline-control">
+                <select id="m_llm_model"></select>
+                <button id="m_fetch_models" type="button" class="ghost">获取模型</button>
+              </div>
+            </div>
+            <label class="field"><span>Max Tokens</span><input id="m_llm_tokens" type="number" min="256" max="4096" step="128"></label>
+          </div>
+          <div class="field-row">
+            <label class="field"><span>Token 字段</span>
+              <select id="m_llm_token_param">
+                <option value="max_tokens">max_tokens（中转站兼容）</option>
+                <option value="max_completion_tokens">max_completion_tokens（官方 MiMo）</option>
+              </select>
+            </label>
+            <label class="field"><span>Temperature</span><input id="m_llm_temp" type="number" min="0" max="2" step="0.1"></label>
+          </div>
+          <div class="field-row single">
+            <label class="check-field"><input id="m_llm_json" type="checkbox"><span>发送 response_format=json_object</span></label>
+          </div>
+        </section>
+      </div>
+
+      <div class="tab-panel" data-panel="tts">
+        <section class="form-section">
+          <h3>合成接口</h3>
+          <div class="field-row single">
+            <label class="field"><span>Base URL</span><input id="m_tts_base" type="text"></label>
+          </div>
+          <div class="field-row single">
+            <label class="field"><span>Endpoint</span><input id="m_tts_endpoint" type="text"></label>
+          </div>
+          <div class="field-row">
+            <label class="field"><span>API Key</span><input id="m_tts_key" type="password"></label>
+            <label class="field"><span>鉴权 Header</span>
+              <select id="m_tts_auth">
+                <option value="api-key">Authorization: Bearer（中转站）</option>
+                <option value="mimo-api-key">MiMo 官方 api-key</option>
+                <option value="x-api-key">x-api-key</option>
+                <option value="x-goog-api-key">x-goog-api-key</option>
+                <option value="authorization">Authorization: Bearer</option>
+              </select>
+            </label>
+          </div>
+          <div class="field-row triple">
+            <label class="field"><span>模型</span>
+              <select id="m_tts_model">
+                <option value="mimo-v2.5-tts">mimo-v2.5-tts 预置音色</option>
+                <option value="mimo-v2.5-tts-voicedesign">mimo-v2.5-tts-voicedesign 文本设计音色</option>
+                <option value="mimo-v2.5-tts-voiceclone">mimo-v2.5-tts-voiceclone 音色复刻</option>
+              </select>
+            </label>
+            <label class="field"><span>输出格式</span>
+              <select id="m_tts_format">
+                <option value="wav">wav</option>
+                <option value="pcm16">pcm16 转 wav</option>
+              </select>
+            </label>
+            <label class="field"><span>PCM 采样率</span><input id="m_tts_sample_rate" type="number" min="8000" max="96000" step="1000"></label>
+          </div>
+          <div class="field-row">
+            <label class="field"><span>演绎模式</span>
+              <select id="m_performance_mode">
+                <option value="auto">自动</option>
+                <option value="calm">温柔平静</option>
+                <option value="energetic">明亮活泼</option>
+                <option value="dramatic">戏剧叙事</option>
+                <option value="broadcast">清晰播报</option>
+                <option value="singing">唱歌</option>
+              </select>
+            </label>
+            <label class="field"><span>TTS Timeout 秒</span><input id="m_tts_timeout" type="number" min="10" max="600" step="10"></label>
+          </div>
+          <div class="field-row">
+            <label class="check-field"><input id="m_tts_stream" type="checkbox"><span>预置音色低延迟流式，自动 pcm16 拼接为 wav</span></label>
+            <label class="check-field"><input id="m_auto_singing" type="checkbox"><span>唱歌时自动切回预置音色模型</span></label>
+          </div>
+          <div class="field-row single">
+            <label class="check-field"><input id="m_optimize_preview" type="checkbox"><span>音色设计允许智能润色播报稿 optimize_text_preview</span></label>
+          </div>
+          <div class="field-row single">
+            <label class="check-field"><input id="m_use_voice_design_prompt" type="checkbox"><span>音色设计模式下把音色设计 Prompt 写入 TTS user 消息</span></label>
+          </div>
+        </section>
+      </div>
+
+      <div class="tab-panel" data-panel="voice">
+        <section class="form-section">
+          <h3>音色配置</h3>
+          <div class="field-row">
+            <label class="field"><span>音色模式</span>
+              <select id="m_voice_mode">
+                <option value="preset">预置音色</option>
+                <option value="design">音色设计</option>
+                <option value="clone">音色复刻</option>
+              </select>
+            </label>
+            <label class="field"><span>预置音色</span><select id="m_voice"></select></label>
+          </div>
+          <label class="field"><span>文本设计音色 Prompt</span><textarea id="m_voice_design" rows="5"></textarea></label>
+          <div class="btn-row">
+            <button id="m_polish_voice" type="button" class="ghost" title="让 AI 润色音色设计 Prompt">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></svg>
+              AI 润色音色 Prompt
+            </button>
+          </div>
+          <label class="field"><span>润色目标</span><input id="m_voice_target" type="text" placeholder="例如：适合陪伴式中文 AI 助手"></label>
+          <label class="field"><span>音色复刻说明</span><textarea id="m_clone_prompt" rows="4"></textarea></label>
+          <div class="field-row single">
+            <label class="field"><span>上传复刻样本 mp3/wav，Base64 小于 10MB</span><input id="m_clone_file" type="file" accept="audio/mpeg,audio/mp3,audio/wav,.mp3,.wav"></label>
+          </div>
+          <div class="btn-row">
+            <button id="m_clear_clone" class="danger" type="button">清除样本</button>
+          </div>
+          <textarea id="m_clone_data" rows="4" placeholder="data:audio/mpeg;base64,..." hidden></textarea>
+          <p id="cloneStatus" class="hint">未加载音色复刻样本</p>
+        </section>
+      </div>
+
+      <div class="tab-panel" data-panel="server">
+        <section class="form-section">
+          <h3>服务地址</h3>
+          <div class="field-row">
+            <label class="field"><span>Host</span><input id="m_host" type="text"></label>
+            <label class="field"><span>Port</span><input id="m_port" type="number" min="1" max="65535"></label>
+          </div>
+          <div class="field-row single">
+            <label class="check-field"><input id="m_debug_payload" type="checkbox"><span>调试模式：在对话块中显示 TTS 提示词与脱敏请求信息</span></label>
+          </div>
+          <p class="hint">服务地址保存后需要重启 Flask 进程才会生效。</p>
+        </section>
+      </div>
+    </div>
+    <footer class="modal-footer">
+      <button data-close class="ghost">关闭</button>
+      <button id="m_save" class="primary">保存</button>
+    </footer>
+  </div>
+</template>
+
+<template id="personalTpl">
+  <div class="modal-card glass">
+    <header class="modal-header">
+      <h2>个性化</h2>
+      <button class="icon-btn" data-close title="关闭">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </header>
+    <div class="modal-body">
+      <section class="form-section">
+        <h3>背景</h3>
+        <div id="bgGrid" class="bg-grid"></div>
+        <div class="btn-row" style="margin-top:14px">
+          <button id="bgUpload" type="button">上传自定义图片</button>
+          <button id="bgClear" class="ghost" type="button">恢复默认</button>
+          <input id="bgFile" type="file" accept="image/*" hidden>
+          <span class="hint" style="margin-left:auto">最大约 4MB；存于本地浏览器</span>
+        </div>
+        <label class="field" style="margin-top:10px">
+          <span>UI 透明度 <em id="opVal">70%</em></span>
+          <input type="range" id="opacity" min="40" max="95" step="5">
+        </label>
+      </section>
+
+      <section class="form-section">
+        <h3>用户身份</h3>
+        <div class="field-row">
+          <label class="field"><span>显示名</span><input id="m_userName" type="text" placeholder="You"></label>
+          <label class="field"><span>头像文字</span><input id="m_userAvatar" type="text" maxlength="2" placeholder="你"></label>
+        </div>
+        <div class="avatar-upload">
+          <div class="avatar-preview user" id="m_userAvatarPreview"></div>
+          <div class="btn-row">
+            <button type="button" id="m_userAvatarUpload">上传头像图片</button>
+            <button type="button" id="m_userAvatarClear" class="ghost">清除</button>
+            <input type="file" id="m_userAvatarFile" accept="image/*" hidden>
+          </div>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <h3>AI 身份</h3>
+        <div class="field-row">
+          <label class="field"><span>显示名</span><input id="m_aiName" type="text" placeholder="MiMo"></label>
+          <label class="field"><span>头像文字</span><input id="m_aiAvatar" type="text" maxlength="2" placeholder="AI"></label>
+        </div>
+        <div class="avatar-upload">
+          <div class="avatar-preview assistant" id="m_aiAvatarPreview"></div>
+          <div class="btn-row">
+            <button type="button" id="m_aiAvatarUpload">上传头像图片</button>
+            <button type="button" id="m_aiAvatarClear" class="ghost">清除</button>
+            <input type="file" id="m_aiAvatarFile" accept="image/*" hidden>
+          </div>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <h3>等待提示</h3>
+        <label class="field"><span>首个响应到达前显示</span><input id="m_waitingText" type="text" placeholder="处理中..."></label>
+      </section>
+    </div>
+    <footer class="modal-footer">
+      <button data-close class="ghost">关闭</button>
+      <button id="p_save" class="primary">保存</button>
+    </footer>
+  </div>
+</template>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

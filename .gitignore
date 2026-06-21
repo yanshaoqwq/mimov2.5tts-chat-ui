@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+
+conversations.json
+conversations.json.tmp
+config.json
+
+*.log

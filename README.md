@@ -1,8 +1,10 @@
 # MiMo Voice UI
 
-一个基于 Flask 的 MiMoTTS v2.5 语音聊天webui。页面以聊天为主，AI 回复自动合成语音
+一个基于 Flask 的 MiMoTTSv2.5 语音聊天webui。页面以聊天为主，AI 回复自动合成语音
 
-## 界面预览（壁纸需要自己上传）
+注：本项目为独立应用，用来使用MiMoTTS v2.5（限时免费哦）的轻量项目，made by vibe coding
+
+## 界面预览（壁纸需要自己找）
 
 <img width="690" height="363" alt="图片" src="https://github.com/user-attachments/assets/dadec2af-f0e3-48af-9686-d8f2d0cc29f1" />
 

@@ -2,6 +2,10 @@
 
 一个基于 Flask 的 MiMoTTS v2.5 语音聊天webui。页面以聊天为主，AI 回复自动合成语音
 
+## 界面预览（壁纸需要自己上传）
+
+<img width="690" height="363" alt="图片" src="https://github.com/user-attachments/assets/dadec2af-f0e3-48af-9686-d8f2d0cc29f1" />
+
 ## 功能概览
 
 - 支持 LLM 聊天，并可从接口获取模型列表后选择聊天模型。
